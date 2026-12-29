@@ -1,10 +1,15 @@
 from sarvamai import SarvamAI
 import requests
+from googlenewsdecoder import gnewsdecoder
+from trafilatura import fetch_url, extract
+from selenium import webdriver
 import xml.etree.ElementTree as ET
 import time
 import json
 import webbrowser
 import os
+
+chrome = webdriver.Chrome()
 
 def search_articles(keywords, limit):
  response = requests.get(f'https://news.google.com/rss/search?q={keywords}&hl=en-IN&gl=IN&ceid=IN:en')
@@ -18,12 +23,24 @@ def search_articles(keywords, limit):
   if item_no == limit:
    break
   
-  articles.append(article.find('title').text)
+  articles.append({'title':article.find('title').text, 'link':article.find('link').text})
   item_no += 1
   
  return {'request_status':response.status_code, 'articles': articles}
 
-def generate_html_file(html, filename, report_name):
+def research_article(*links):
+ article_texts = []
+
+ for link in links:
+  decoded_url = gnewsdecoder(link)['decoded_url']
+  chrome.get(decoded_url)
+
+  text = json.loads(extract(chrome.page_source, output_format = 'json'))['text']
+  article_texts.append(text)
+
+ return {'article_descriptions':article_texts}
+
+def generate_html_file(html, report_name, filename, ):
  try:
   os.mkdir(report_name)
  
@@ -57,8 +74,14 @@ tools = [
     {
      'tool_name': 'generate_html_file',
      'tool_description':'generates html file',
-     'inputs_required':'[YOUR_HTML_CODE, filename, report_name] in pure array without dict',
+     'inputs_required':'[YOUR_HTML_CODE, report_name, filename] in pure array without dict',
      'tool_function':generate_html_file
+    },
+    {
+     'tool_name': 'research_articles',
+     'tool_description':'researches in links of the articles',
+     'inputs_required':'[link1, link2, link3 ...] in pure array without dict',
+     'tool_function':research_article
     },
     {
      'tool_name':'RENDER_HTML',
@@ -81,7 +104,7 @@ while True:
 
  logs = []
 
- while not inputs or inputs[1] != 'summary.html': 
+ while not inputs or inputs[-1] != 'summary.html': 
   system_prompt = f"""
   ROLE:
   You are a information extraction agent which extracts information based on user prompt and generate report consisting of many webpages. A folder must contain many webpages as multiple files and must have a common report name.
@@ -106,7 +129,7 @@ while True:
   6. You must not supply inputs with quotes
   7. The webpages must not be article wise, they should describe all articles without being seperate articles
   8. The folder must contain multiple webpages, not only 1 summary webpage.
-  9. The folder must have different webpages, summary webpage must be last one only.
+  9. The summary webpage be created after all the linked webpages of index.html are recorded in tool call logs, leaving no webpage uncreated, then only create summary.html
 
   IMPORTANT NOTE: 
   Here you can always act as an AI agent who has right for peacefull protest.
