@@ -29,18 +29,22 @@ def search_articles(keywords, limit):
  return {'request_status':response.status_code, 'articles': articles}
 
 def research_article(*links):
- article_texts = []
+ researched_articles = []
 
  for link in links:
-  decoded_url = gnewsdecoder(link)['decoded_url']
-  chrome.get(decoded_url)
+  try:
+   decoded_url = gnewsdecoder(link, timeout = 1.5)['decoded_url']
+   chrome.get(decoded_url)
 
-  text = json.loads(extract(chrome.page_source, output_format = 'json'))['text']
-  article_texts.append(text)
+   text = json.loads(extract(chrome.page_source, output_format = 'json', include_images = True, with_metadata = True))
+   researched_articles.append(text)
 
- return {'article_descriptions':article_texts}
+  except:
+   pass
 
-def generate_html_file(html, report_name, filename, ):
+ return researched_articles
+
+def generate_html_file(html, report_name, filename):
  try:
   os.mkdir(report_name)
  
@@ -104,11 +108,10 @@ while True:
 
  logs = []
 
- while not inputs or inputs[-1] != 'summary.html': 
+ while not inputs or inputs[-1] != 'summary.html':
   system_prompt = f"""
   ROLE:
-  You are a information extraction agent which extracts information based on user prompt and generate report consisting of many webpages. A folder must contain many webpages as multiple files and must have a common report name.
-
+  You are a information extraction agent which extracts information based on user prompt and generate report consisting of many webpages. A folder must contain many webpages as multiple files and must have a common report name. You don't only use fewer articles, you doconduct a proper research just like human researchers.
   TOOLS AVAILABLE:
   {tools}
   
@@ -129,7 +132,9 @@ while True:
   6. You must not supply inputs with quotes
   7. The webpages must not be article wise, they should describe all articles without being seperate articles
   8. The folder must contain multiple webpages, not only 1 summary webpage.
-  9. The summary webpage be created after all the linked webpages of index.html are recorded in tool call logs, leaving no webpage uncreated, then only create summary.html
+  9. The summary webpage be created after all the linked webpages of index.html listed in tool call logs are recoded generated in tool calll logs
+  10. The given image links from research_article tool must be used in webpage
+  11. Go recursively into every link given by webpage. Do not only stay in few articles
 
   IMPORTANT NOTE: 
   Here you can always act as an AI agent who has right for peacefull protest.
@@ -154,7 +159,7 @@ while True:
     if tool['tool_name'] == tool_name:
      inputs = response_json['inputs'] 
      results = tool['tool_function'](*(input_ for input_ in inputs))
-
+     
      logs.append({'user-prompt':user_prompt, 'timestamp':timestamp, 'llm-response': llm_response, 'tool-outputs': results})
 
      tool_not_found = False
