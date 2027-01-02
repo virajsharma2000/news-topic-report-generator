@@ -85,7 +85,7 @@ def render_html(html):
 
  webbrowser.open('file:///home/yash/protest_file.html')
 
-client = SarvamAI(api_subscription_key = "sk_mm2oxiz7_XTe4b8PfdMthe0rIyMwawhyL")
+client = SarvamAI(api_subscription_key = "YOUR_API_KEY")
 
 tools = [
     {
